@@ -1,57 +1,108 @@
-import { promises as fs } from 'fs';
+
 import path from 'path';
-import { randomUUID } from 'crypto';
-import type { DB, Product } from './types';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
+import type { DB, Product, Order, OrderStatus } from './types';
 
-// Stockage JSON sur disque. Pour passer à Postgres/Supabase/SQLite plus tard,
-// seules getDB() et mutate() sont à remplacer : le reste du code n'y touche pas.
+// Conservé temporairement pour l'ancien système d'images.
+// Nous migrerons les images vers Supabase Storage ensuite.
 export const DATA_DIR = path.join(process.cwd(), 'data');
-const FILE = path.join(DATA_DIR, 'db.json');
 
-const seedProducts = (): Product[] => {
-  const now = new Date().toISOString();
-  const mk = (name: string, category: string, price: number, promo = 0): Product => ({
-    id: randomUUID(), name, category, price, promo, createdAt: now,
-  });
-  return [
-    mk('Écouteurs Bluetooth', 'Audio sans fil', 6000),
-    mk('Casque Bluetooth', 'Audio sans fil', 12000, 15),
-    mk('Mini-enceinte Bluetooth', 'Audio sans fil', 9000),
-    mk('Powerbank 10 000 mAh', 'Énergie et recharge', 8500),
-    mk('Powerbank 20 000 mAh', 'Énergie et recharge', 14000, 10),
-    mk('Chargeur rapide 20 W', 'Énergie et recharge', 4500),
-    mk('Câble USB-C renforcé', 'Énergie et recharge', 2000),
-    mk('Hub USB 3 ports', 'Énergie et recharge', 3500, 20),
-    mk('Mini-ventilateur USB', 'Gadgets pratiques', 3500, 20),
-    mk('Lampe LED rechargeable', 'Éclairage', 5500, 10),
-    mk('Trépied pour smartphone', 'Accessoires mobiles et création', 5000),
-  ];
-};
+export async function getDB(): Promise<DB> {
+  const [productsResult, ordersResult, visitsResult] = await Promise.all([
+    supabaseAdmin.from('products').select('*').order('createdAt', { ascending: false }),
+    supabaseAdmin.from('orders').select('*').order('createdAt', { ascending: true }),
+    supabaseAdmin.from('visits').select('*'),
+  ]);
 
-async function load(): Promise<DB> {
-  try {
-    return JSON.parse(await fs.readFile(FILE, 'utf8')) as DB;
-  } catch {
-    const fresh: DB = { products: seedProducts(), orders: [], visits: {} };
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(fresh, null, 2));
-    return fresh;
+  if (productsResult.error) throw productsResult.error;
+  if (ordersResult.error) throw ordersResult.error;
+  if (visitsResult.error) throw visitsResult.error;
+
+  const products: Product[] = (productsResult.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: Number(p.price),
+    promo: Number(p.promo),
+    image: p.image ?? undefined,
+    createdAt: p.createdAt,
+  }));
+
+  const orders: Order[] = (ordersResult.data ?? []).map((o) => ({
+    id: o.id,
+    ref: o.ref,
+    createdAt: o.createdAt,
+    name: o.name,
+    phone: o.phone,
+    city: o.city,
+    district: o.district,
+    deliveryAccepted: o.deliveryAccepted,
+    items: o.items,
+    total: Number(o.total),
+    status: o.status,
+  }));
+
+  const visits: Record<string, number> = {};
+  for (const visit of visitsResult.data ?? []) {
+    visits[visit.month] = Number(visit.count);
   }
+
+  return { products, orders, visits };
 }
 
-export const getDB = () => load();
+export async function insertProduct(product: Product) {
+  const { error } = await supabaseAdmin.from('products').insert(product);
+  if (error) throw error;
+}
 
-// Les écritures sont mises en file pour éviter que deux requêtes simultanées s'écrasent.
-let chain: Promise<unknown> = Promise.resolve();
-export function mutate<T>(fn: (db: DB) => T | Promise<T>): Promise<T> {
-  const run = chain.then(async () => {
-    const db = await load();
-    const result = await fn(db);
-    const tmp = FILE + '.tmp';
-    await fs.writeFile(tmp, JSON.stringify(db, null, 2));
-    await fs.rename(tmp, FILE);
-    return result;
+export async function updateProduct(
+  id: string,
+  values: Pick<Product, 'name' | 'category' | 'price' | 'promo'> & { image?: string }
+) {
+  const { error } = await supabaseAdmin
+    .from('products')
+    .update(values)
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function updateProductPromo(id: string, promo: number) {
+  const { error } = await supabaseAdmin
+    .from('products')
+    .update({ promo })
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function removeProduct(id: string) {
+  const { error } = await supabaseAdmin
+    .from('products')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function insertOrder(order: Order) {
+  const { error } = await supabaseAdmin.from('orders').insert(order);
+  if (error) throw error;
+}
+
+export async function updateOrderStatus(id: string, status: OrderStatus) {
+  const { error } = await supabaseAdmin
+    .from('orders')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) throw error;
+}
+
+export async function incrementVisit(month: string) {
+  const { error } = await supabaseAdmin.rpc('increment_visit', {
+    p_month: month,
   });
-  chain = run.catch(() => undefined);
-  return run;
+
+  if (error) throw error;
 }
