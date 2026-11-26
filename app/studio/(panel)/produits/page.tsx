@@ -47,14 +47,14 @@ export default async function Products({ searchParams }: { searchParams: Promise
             <tbody>
               {products.map((p) => (
                 <tr key={p.id}>
-                  <td>
+                  <td data-label="Produit">
                     <div className="cell-product">
                       <div className="thumb"><Visual p={p} /></div>
                       <span><b>{p.name}</b><small>{p.category}</small></span>
                     </div>
                   </td>
-                  <td>{fmt(unitPrice(p))}{p.promo > 0 && <small className="strike">{fmt(p.price)}</small>}</td>
-                  <td>
+                  <td data-label="Prix affiché">{fmt(unitPrice(p))}{p.promo > 0 && <small className="strike">{fmt(p.price)}</small>}</td>
+                  <td data-label="Promotion">
                     <form action={setPromo} className="promo-form">
                       <input type="hidden" name="id" value={p.id} />
                       <input name="promo" type="number" min={0} max={90} defaultValue={p.promo} aria-label={`Promotion en % pour ${p.name}`} />
@@ -62,7 +62,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                       <button className="btn btn-line btn-sm">Appliquer</button>
                     </form>
                   </td>
-                  <td>
+                  <td data-label="Actions">
                     <div className="row-actions">
                       <Link href={`/studio/produits?edit=${p.id}`} className="btn btn-line btn-sm">Modifier</Link>
                       <DeleteButton id={p.id} name={p.name} action={deleteProduct} />

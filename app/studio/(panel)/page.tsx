@@ -46,12 +46,12 @@ export default async function Dashboard() {
       <div className="panels">
         <section className="panel">
           <h2>Argent généré par mois</h2>
-          <BarChart data={revenue} format={(n) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n))} title="Argent généré par mois sur 12 mois" />
+          <div className="chart-scroll"><BarChart data={revenue} format={(n) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n))} title="Argent généré par mois sur 12 mois" /></div>
           <p className="muted small">Seules les commandes marquées « Confirmée » sont comptées.</p>
         </section>
         <section className="panel">
           <h2>Visites par mois</h2>
-          <LineChart data={visits} title="Nombre de visites par mois sur 12 mois" />
+          <div className="chart-scroll"><LineChart data={visits} title="Nombre de visites par mois sur 12 mois" /></div>
           <p className="muted small">Une visite = une session de navigation, robots exclus.</p>
         </section>
         <section className="panel">
