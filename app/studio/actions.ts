@@ -16,7 +16,6 @@ import {
 
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { endSession, isAdmin, startSession } from '@/lib/auth';
-import type { OrderStatus } from '@/lib/types';
 
 async function guard() {
   if (!(await isAdmin())) {
@@ -201,14 +200,10 @@ export async function setOrderStatus(fd: FormData) {
   await guard();
 
   const id = String(fd.get('id') || '');
-  const status = String(fd.get('status')) as OrderStatus;
+  const status = String(fd.get('status'));
 
-  if (
-    !id ||
-    !['pending', 'confirmed', 'cancelled'].includes(status)
-  ) {
-    return;
-  }
+  // On ne peut jamais revenir à « en attente » : seules ces deux décisions finales existent.
+  if (!id || (status !== 'confirmed' && status !== 'cancelled')) return;
 
   await updateOrderStatus(id, status);
   refresh();

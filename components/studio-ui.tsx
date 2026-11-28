@@ -15,15 +15,27 @@ export function LoginForm() {
   );
 }
 
-export function StatusSelect({ id, status, action }: { id: string; status: string; action: (fd: FormData) => void }) {
+const LABELS: Record<string, string> = { pending: 'En attente', confirmed: 'Confirmée', cancelled: 'Annulée' };
+
+export function OrderStatusCell({ id, status, action }: { id: string; status: string; action: (fd: FormData) => void }) {
+  // Une fois confirmée ou annulée, la commande est verrouillée : aucun contrôle n'est affiché.
+  if (status !== 'pending') {
+    return (
+      <div>
+        <span className={`badge ${status}`}>{LABELS[status] ?? status}</span>
+        <small className="status-note">Décision définitive</small>
+      </div>
+    );
+  }
+  const ask = (msg: string) => (e: React.MouseEvent) => { if (!confirm(msg)) e.preventDefault(); };
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <select name="status" defaultValue={status} aria-label="Statut de la commande" className={`status ${status}`} onChange={(e) => e.currentTarget.form?.requestSubmit()}>
-        <option value="pending">En attente</option>
-        <option value="confirmed">Confirmée</option>
-        <option value="cancelled">Annulée</option>
-      </select>
+      <span className="badge pending">{LABELS.pending}</span>
+      <div className="status-actions">
+        <button name="status" value="confirmed" className="btn btn-ok btn-sm" onClick={ask('Confirmer cette commande ? Ce choix est définitif et ne pourra plus être modifié.')}>Confirmer</button>
+        <button name="status" value="cancelled" className="btn btn-danger btn-sm" onClick={ask('Annuler cette commande ? Ce choix est définitif et ne pourra plus être modifié.')}>Annuler</button>
+      </div>
     </form>
   );
 }

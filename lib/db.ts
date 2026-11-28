@@ -90,13 +90,19 @@ export async function insertOrder(order: Order) {
   if (error) throw error;
 }
 
-export async function updateOrderStatus(id: string, status: OrderStatus) {
-  const { error } = await supabaseAdmin
+// Une commande ne change d'état qu'une seule fois : de « en attente » vers « confirmée » ou « annulée ».
+// Le filtre .eq('status', 'pending') est appliqué directement en base : même deux clics simultanés
+// ou une requête forgée ne peuvent pas modifier une commande déjà traitée.
+export async function updateOrderStatus(id: string, status: Exclude<OrderStatus, 'pending'>) {
+  const { data, error } = await supabaseAdmin
     .from('orders')
     .update({ status })
-    .eq('id', id);
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id');
 
   if (error) throw error;
+  return (data?.length ?? 0) > 0;
 }
 
 export async function incrementVisit(month: string) {

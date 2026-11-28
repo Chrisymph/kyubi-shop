@@ -376,3 +376,13 @@ td { padding: 14px 12px; border-top: 1px solid var(--line); vertical-align: top;
   .drawer { width: min(440px, 70%); }
   .hero { padding-block: 24px 16px; }
 }
+
+/* Statut des commandes : verrouillé après décision */
+.badge { display: inline-flex; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+.badge.pending { background: var(--lemon); }
+.badge.confirmed { background: var(--mint); }
+.badge.cancelled { background: var(--rose); }
+.status-note { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+.status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.btn-ok { background: var(--mint); border-color: var(--mint); color: var(--ok); }
+.btn-ok:hover { border-color: var(--ok); }

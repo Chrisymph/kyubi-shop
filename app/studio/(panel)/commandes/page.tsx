@@ -1,7 +1,7 @@
 import { getDB } from '@/lib/db';
 import { fmt, normalizePhone } from '@/lib/format';
 import { setOrderStatus } from '../../actions';
-import { StatusSelect } from '@/components/studio-ui';
+import { OrderStatusCell } from '@/components/studio-ui';
 import { waLink } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export default async function Orders() {
                   </td>
                   <td data-label="Produits">{o.items.map((i) => <div key={i.productId}>{i.qty} × {i.name}</div>)}</td>
                   <td data-label="Total"><b>{fmt(o.total)}</b></td>
-                  <td data-label="Statut"><StatusSelect id={o.id} status={o.status} action={setOrderStatus} /></td>
+                  <td data-label="Statut"><OrderStatusCell id={o.id} status={o.status} action={setOrderStatus} /></td>
                 </tr>
               ))}
             </tbody>
