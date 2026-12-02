@@ -1,5 +1,6 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { loginAction } from '@/app/studio/actions';
 
 export function LoginForm() {
@@ -15,10 +16,54 @@ export function LoginForm() {
   );
 }
 
-const LABELS: Record<string, string> = { pending: 'En attente', confirmed: 'Confirmée', cancelled: 'Annulée' };
+type Action = (fd: FormData) => void | Promise<void>;
 
-export function OrderStatusCell({ id, status, action }: { id: string; status: string; action: (fd: FormData) => void }) {
-  // Une fois confirmée ou annulée, la commande est verrouillée : aucun contrôle n'est affiché.
+/** Boîte de dialogue de confirmation propre à la plateforme (remplace le confirm() du navigateur). */
+function ConfirmDialog({
+  title, message, confirmLabel, cancelLabel = 'Retour', danger, busy, error, onConfirm, onCancel,
+}: {
+  title: string; message: React.ReactNode; confirmLabel: string; cancelLabel?: string;
+  danger?: boolean; busy: boolean; error?: string; onConfirm: () => void; onCancel: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) onCancel(); };
+    window.addEventListener('keydown', onKey);
+    cancelRef.current?.focus();
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [busy, onCancel]);
+
+  return createPortal(
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}>
+      <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
+        <h2 id="modal-title">{title}</h2>
+        <p id="modal-text">{message}</p>
+        <p className="err" role="alert">{error}</p>
+        <div className="modal-actions">
+          <button type="button" ref={cancelRef} className="btn btn-line" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+          <button type="button" className={`btn ${danger ? 'btn-danger-solid' : 'btn-fox'}`} onClick={onConfirm} disabled={busy}>
+            {busy ? 'Un instant…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const LABELS: Record<string, string> = { pending: 'En attente', confirmed: 'Commandé', cancelled: 'Annulé' };
+
+export function OrderStatusCell({
+  id, status, orderRef, customer, action,
+}: { id: string; status: string; orderRef: string; customer: string; action: Action }) {
+  const [pending, setPending] = useState<null | 'confirmed' | 'cancelled'>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  // Une fois « Commandé » ou « Annulé », la commande est verrouillée : aucun contrôle n'est affiché.
   if (status !== 'pending') {
     return (
       <div>
@@ -27,24 +72,84 @@ export function OrderStatusCell({ id, status, action }: { id: string; status: st
       </div>
     );
   }
-  const ask = (msg: string) => (e: React.MouseEvent) => { if (!confirm(msg)) e.preventDefault(); };
+
+  async function apply() {
+    if (!pending) return;
+    setBusy(true);
+    setError('');
+    try {
+      // On passe l'identifiant et le statut explicitement : plus de dépendance au bouton cliqué.
+      const fd = new FormData();
+      fd.set('id', id);
+      fd.set('status', pending);
+      await action(fd); // la page se met à jour toute seule (revalidatePath côté serveur)
+      setPending(null);
+    } catch {
+      setError('Le changement n’a pas pu être enregistré. Réessayez.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const who = <b>#{orderRef} ({customer})</b>;
   return (
-    <form action={action}>
-      <input type="hidden" name="id" value={id} />
+    <div>
       <span className="badge pending">{LABELS.pending}</span>
       <div className="status-actions">
-        <button name="status" value="confirmed" className="btn btn-ok btn-sm" onClick={ask('Confirmer cette commande ? Ce choix est définitif et ne pourra plus être modifié.')}>Confirmer</button>
-        <button name="status" value="cancelled" className="btn btn-danger btn-sm" onClick={ask('Annuler cette commande ? Ce choix est définitif et ne pourra plus être modifié.')}>Annuler</button>
+        <button type="button" className="btn btn-ok btn-sm" onClick={() => setPending('confirmed')}>Confirmer</button>
+        <button type="button" className="btn btn-danger btn-sm" onClick={() => setPending('cancelled')}>Annuler</button>
       </div>
-    </form>
+      {pending && (
+        <ConfirmDialog
+          title={pending === 'confirmed' ? 'Confirmer cette commande ?' : 'Annuler cette commande ?'}
+          message={<>La commande {who} passera à l’état <b>« {pending === 'confirmed' ? 'Commandé' : 'Annulé'} »</b>. Ce choix est définitif : vous ne pourrez plus la modifier.</>}
+          confirmLabel={pending === 'confirmed' ? 'Oui, confirmer' : 'Oui, annuler la commande'}
+          danger={pending === 'cancelled'}
+          busy={busy}
+          error={error}
+          onConfirm={apply}
+          onCancel={() => { setPending(null); setError(''); }}
+        />
+      )}
+    </div>
   );
 }
 
-export function DeleteButton({ id, name, action }: { id: string; name: string; action: (fd: FormData) => void }) {
+export function DeleteButton({ id, name, action }: { id: string; name: string; action: Action }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.set('id', id);
+      await action(fd);
+      setOpen(false);
+    } catch {
+      setError('La suppression a échoué. Réessayez.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <form action={action} onSubmit={(e) => { if (!confirm(`Supprimer « ${name} » ? Cette action est définitive.`)) e.preventDefault(); }}>
-      <input type="hidden" name="id" value={id} />
-      <button className="btn btn-danger btn-sm">Supprimer</button>
-    </form>
+    <>
+      <button type="button" className="btn btn-danger btn-sm" onClick={() => setOpen(true)}>Supprimer</button>
+      {open && (
+        <ConfirmDialog
+          title="Supprimer ce produit ?"
+          message={<>Le produit <b>« {name} »</b> sera supprimé du catalogue. Cette action est définitive.</>}
+          confirmLabel="Oui, supprimer"
+          danger
+          busy={busy}
+          error={error}
+          onConfirm={remove}
+          onCancel={() => { setOpen(false); setError(''); }}
+        />
+      )}
+    </>
   );
 }

@@ -386,3 +386,22 @@ td { padding: 14px 12px; border-top: 1px solid var(--line); vertical-align: top;
 .status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .btn-ok { background: var(--mint); border-color: var(--mint); color: var(--ok); }
 .btn-ok:hover { border-color: var(--ok); }
+
+/* Boîte de dialogue de confirmation (admin) */
+.modal-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(22, 32, 44, 0.38); }
+.modal { width: min(440px, 100%); background: var(--surface); border-radius: 18px; padding: 26px; box-shadow: 0 24px 60px rgba(22, 32, 44, 0.22); }
+.modal h2 { font-size: 22px; margin-bottom: 10px; }
+.modal p { color: var(--muted); }
+.modal p b { color: var(--ink); }
+.modal .err { min-height: 0; margin-top: 8px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.btn-danger-solid { background: var(--danger); color: #fff; }
+.btn-danger-solid:hover:not(:disabled) { background: #8f1d17; }
+@media (max-width: 480px) {
+  .modal { padding: 22px; }
+  .modal-actions .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modal { animation: modal-in 0.18s ease-out; }
+  @keyframes modal-in { from { transform: translateY(10px) scale(0.98); opacity: 0; } }
+}

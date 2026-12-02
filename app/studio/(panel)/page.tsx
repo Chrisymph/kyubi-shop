@@ -25,9 +25,9 @@ export default async function Dashboard() {
 
   const kpis: [string, string, string?][] = [
     ['Visites ce mois', String(visits[11].value)],
-    ['Argent généré ce mois', fmt(revenue[11].value), 'Commandes confirmées'],
+    ['Argent généré ce mois', fmt(revenue[11].value), 'Commandes passées'],
     ['Commandes ce mois', String(monthOrders.length), `${pendingCount} en attente`],
-    ['Panier moyen', fmt(avgBasket), 'Commandes confirmées'],
+    ['Panier moyen', fmt(avgBasket), 'Commandes passées'],
   ];
 
   return (
@@ -47,7 +47,7 @@ export default async function Dashboard() {
         <section className="panel">
           <h2>Argent généré par mois</h2>
           <div className="chart-scroll"><BarChart data={revenue} format={(n) => (n >= 1000 ? Math.round(n / 1000) + 'k' : String(n))} title="Argent généré par mois sur 12 mois" /></div>
-          <p className="muted small">Seules les commandes marquées « Confirmée » sont comptées.</p>
+          <p className="muted small">Seules les commandes à l’état « Commandé » sont comptées.</p>
         </section>
         <section className="panel">
           <h2>Visites par mois</h2>

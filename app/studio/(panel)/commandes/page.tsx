@@ -27,7 +27,7 @@ export default async function Orders() {
                   </td>
                   <td data-label="Produits">{o.items.map((i) => <div key={i.productId}>{i.qty} × {i.name}</div>)}</td>
                   <td data-label="Total"><b>{fmt(o.total)}</b></td>
-                  <td data-label="Statut"><OrderStatusCell id={o.id} status={o.status} action={setOrderStatus} /></td>
+                  <td data-label="Statut"><OrderStatusCell id={o.id} status={o.status} orderRef={o.ref} customer={o.name} action={setOrderStatus} /></td>
                 </tr>
               ))}
             </tbody>
